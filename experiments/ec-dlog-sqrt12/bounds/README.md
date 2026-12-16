@@ -2,6 +2,8 @@
 
 这是一份对[第 10 节费用式](../../../preprints/Elliptic-Curve-Discrete-Logarithms-in-L-half-Time-December-16-2026/build/cost.tex)和 [RateSqrtTwelve.lean](../../../lean/ec-dlog-sqrt12/RateSqrtTwelve.lean) 的独立分析。所有结论都针对给定的费用不等式。这里没有构造新的求解器，也没有测量单带机的实际步数。
 
+关于非均匀分块、随机提前停止和最坏输入期望费用，另见[随机分块能否改变 √12？](coverage.md)。该笔记给出抽象覆盖模型的匹配上下界和适用限制。
+
 | 问题 | 结果 |
 |---|---|
 | 确定性或随机选维度能否降低原表达式的主常数？ | 保留覆盖条件时，表达式对每个维度都有逐点下界 $2^{\sqrt{12}X_n}$。 |
