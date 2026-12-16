@@ -1,0 +1,4 @@
+pair translations 1872 nonzero first coefficients 64
+sharp single-step instances 320
+signed permutations and moduli 1760 nonzero tests 1157 zero projected directions with nonzero input 563
+PASS
