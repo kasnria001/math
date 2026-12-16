@@ -1,0 +1,8 @@
+B = 5 13 17 25 37 65 85 125 169 221 325 625 845 1105
+cosets 7324
+first_columns 6592
+joint_jet_ranks 105
+leading_phases 26200
+pair_multiplicities 27854
+scaled_points 21126
+all finite checks passed

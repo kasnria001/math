@@ -1,7 +1,11 @@
 # 椭圆曲线离散对数的短壳层判据
 
-这是一个条件算法和有限实验。**尚无证据足以断言下述假设对所有充分大的输入成立。**
-以下沿用[单带预印本](../../preprints/Elliptic-Curve-Discrete-Logarithms-in-L-half-Time-December-16-2026/proof-guide.md)
+**更新**　[多个尖点的下界](many-cusps.md)给出了与假设 S 冲突的手写证明。
+在这里的增长维度下，所有候选基数的有理公共表都需要 $\Theta(hB^2)$ 阶。
+因此下文的 $\sqrt{11}$ 只记录成本换算，不能作为一般曲线的新上界。
+单带预印本的 $\sqrt{12}$ 基准在这一方案中仍然保留。
+
+以下记录原来的条件方案及有限实验。沿用[单带预印本](../../preprints/Elliptic-Curve-Discrete-Logarithms-in-L-half-Time-December-16-2026/proof-guide.md)
 的输入约定和数学论证，包括其尚未完全形式化的部分。目标是改善该文定理 1.2 的时间上界。
 
 ## 将问题化为有理线性代数
@@ -33,12 +37,12 @@ $d=\lceil\sqrt{11n/\lceil\log_2 n\rceil}\rceil$，$g=\lceil a/d\rceil$。
 令 $A_0=2^{\lceil n/(2a)\rceil}$。链中至多 4d 个普通因子和 d 个商因子，
 每个因子分别至多使用 1 和 3 个角坐标。故取 $h_*=7d$ 即可。
 
-**待检验假设 S**：对每个充分大的 n，在 $[A_0,2A_0]$ 内至少存在一个偶数 A 使
+**原假设 S**　对每个充分大的 n，在 $[A_0,2A_0]$ 内至少存在一个偶数 A 使
 
 $$H(A^2+1,h_*)\le \lfloor h_* B^{7/4}\rfloor.$$
 
 这仅涉及整数格点计数，与具体曲线无关。允许选择 A 是为了避开个别不利的模数。
-目前没有关于成功密度的定理，也没有理由把不同 A 当作独立随机试验。
+按新的下界，对所有充分大的 n，没有候选 A 通过这项测试。
 
 1. 按升序枚举候选 A。用整数四次方比较确定截断。模 $X^{H+1}$，
    从 $(1,1)$ 出发，做 h* 轮 $(P,t)\mapsto(PV_z,t)$，每轮对所有 z
@@ -86,5 +90,25 @@ diff -u research/ec-shells/results.csv /tmp/ec-shells.csv
 可解性，并验证前一截断不可解。生产算法使用上面的逐层消元，避免枚举全部乘积。
 25 组均满足实验阈值。固定 h=3 时，B 为 17、37、65 的最小截断为 31、163、477，
 除以 B² 约为 0.107、0.119、0.113。这也与二次增长相容。
-特别是实验没有覆盖 $h=7d$ 的渐近区间。不能据此把 S 评为高可信假设。
-判别 S 还需研究增长维度下这些乘积在截断幂级数环中的线性关系。
+有限实验没有覆盖 $h=7d$ 的渐近区间。增长维度下的论证和局限见[新笔记](many-cusps.md)。
+在相同环境中可以复核新笔记的局部等式和多点秩估计。
+
+~~~sh
+python research/ec-shells/check_cusps.py > /tmp/ec-cusps.txt
+diff -u research/ec-shells/cusps.txt /tmp/ec-cusps.txt
+~~~
+
+### 与更早的工作对照
+
+仓库中[公共壳权的精确最短前缀][prefix]已在有限特征下给出部分相同参数的对偶证据，
+并说明最短截断关于维度的超可加性。这里的 `check.py` 在有理数上验证截断。
+在一般奇模数 $B$、$A^2\equiv-1\pmod B$ 的推广中，
+[嵌套模数的估计][nested]给出固定素数 $l\equiv1\pmod 4$、
+$B=l^v$、$h\gg \log B/\sqrt{\log\log B}$ 时
+$H(B,h)\sim (1-l^{-2})hB^2/16$ 的结果。这个模数族与上文要求
+$B=A^2+1$ 的候选区间不同，不能直接否定 S，但说明小模数试验尤其容易误导。
+[两段进位的反例][carry]也排除了把同一张表直接用于两段相邻数位的简化。
+
+[prefix]: ../../preprints/A-deterministic-subexponential-algorithm-for-elliptic-curve-discrete-logarithms-December-15-2026/supplement/research/shell-cutoff.md
+[nested]: ../../preprints/A-deterministic-subexponential-algorithm-for-elliptic-curve-discrete-logarithms-December-15-2026/supplement/research/shell-divisors.md
+[carry]: ../../preprints/A-deterministic-subexponential-algorithm-for-elliptic-curve-discrete-logarithms-December-15-2026/supplement/research/carried-shells.md
