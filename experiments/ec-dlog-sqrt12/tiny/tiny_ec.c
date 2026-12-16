@@ -15,12 +15,28 @@ static void fail(const char *reason)
 
 // An element is the base-p encoding of a polynomial, constant term first.
 static int q, p, degree, modulus[MAX_DEGREE + 1];
-static unsigned char sum[MAX_Q][MAX_Q], product[MAX_Q][MAX_Q];
-static int neg[MAX_Q], inv[MAX_Q];
+static int neg[MAX_Q], inv[MAX_Q], power[2 * MAX_Q], position[MAX_Q];
+static int plus_one[MAX_Q];
 
-static int add(int a, int b) { return sum[a][b]; }
-static int sub(int a, int b) { return sum[a][neg[b]]; }
-static int mul(int a, int b) { return product[a][b]; }
+// Only extension fields need the short cycle of nonzero field elements.
+static int mul(int a, int b)
+{
+    if (degree == 1) return (a * b) % p;
+    if (!a || !b) return 0;
+    return power[position[a] + position[b]];
+}
+
+static int add(int a, int b)
+{
+    if (degree == 1) return a + b < p ? a + b : a + b - p;
+    if (p == 2) return a ^ b;
+    if (!a || !b) return a + b;
+    // a+b = a*(1+b/a). Adding one changes only the constant coefficient.
+    int ratio = power[q - 1 + position[b] - position[a]];
+    return mul(a, plus_one[ratio]);
+}
+
+static int sub(int a, int b) { return add(a, neg[b]); }
 
 static void unpack(int value, int digits[])
 {
@@ -30,70 +46,63 @@ static void unpack(int value, int digits[])
     }
 }
 
-static int init_product(const int a[], const int b[])
-{
-    int c[2 * MAX_DEGREE] = {0};
-    for (int i = 0; i < degree; ++i)
-        for (int j = 0; j < degree; ++j)
-            c[i + j] += a[i] * b[j];
-    for (int k = 2 * degree - 2; k >= degree; --k)
-        for (int j = 0; j < degree; ++j)
-            c[k - degree + j] -= (c[k] % p) * modulus[j];
-    int code = 0;
-    for (int k = degree - 1; k >= 0; --k)
-        code = p * code + (c[k] % p + p) % p;
-    return code;
-}
-
 static void init_field(int size)
 {
-    // Lower coefficients of a monic irreducible polynomial, encoded in
-    // base p. The choices for 25 and 27 match ec-dlog-lean/check_examples.py.
-    static const int lower[MAX_Q + 1] = {
-        [4]=3, [8]=3, [9]=1, [16]=3, [25]=2, [27]=7, [32]=5,
-        [49]=1, [64]=3, [81]=5, [121]=1, [125]=6
+    // Monic modulus with lower terms encoded by tail, generator Z+c.
+    // The bases for 25 and 27 match the paper examples.
+    static const struct { int tail, c; } ext[MAX_Q + 1] = {
+        [4]={3,0}, [8]={3,0}, [9]={1,1}, [16]={3,0}, [25]={2,1}, [27]={7,0},
+        [32]={5,0}, [49]={1,2}, [64]={3,0}, [81]={5,0}, [121]={1,4}, [125]={6,4}
     };
     if (size < 2 || size > MAX_Q)
         fail("expected a prime power q in [2,127]");
     q = size;
-    for (p = 2; q % p != 0; ++p) {}
-    if (p != q && !lower[q])
+    for (p = 2; p*p <= q && q % p != 0; ++p) {}
+    if (p*p > q) p = q;
+    if (p != q && !ext[q].tail)
         fail("q is not a prime power");
     degree = 0;
     for (int n = q; n > 1; n /= p)
         ++degree;
-    unpack(lower[q], modulus);
+    unpack(ext[q].tail, modulus);
     modulus[degree] = 1;
-    int digits[MAX_Q][MAX_DEGREE];
-    for (int a = 0; a < q; ++a)
-        unpack(a, digits[a]);
-    // Both tables are symmetric, and all entries fit in one byte.
-    for (int a = 0; a < q; ++a) {
-        for (int b = 0; b <= a; ++b) {
-            int s, t;
-            if (degree == 1) {
-                s = (a + b) % p;
-                t = (a * b) % p;
-            } else {
-                s = 0;
-                for (int j = degree - 1; j >= 0; --j)
-                    s = p * s + (digits[a][j] + digits[b][j]) % p;
-                t = init_product(digits[a], digits[b]);
-            }
-            sum[a][b] = sum[b][a] = (unsigned char)s;
-            product[a][b] = product[b][a] = (unsigned char)t;
-            if (s == 0) {
-                neg[a] = b;
-                neg[b] = a;
-            }
-            if (t == 1) {
-                inv[a] = b;
-                inv[b] = a;
+    if (degree == 1) {
+        inv[1] = 1;
+        for (int i = 1; i < p; ++i) neg[i] = p - i;
+        // p % i = -(p / i)*i in the field, and p % i is smaller than i.
+        for (int i = 2; i < p; ++i)
+            inv[i] = p - mul(p / i, inv[p % i]);
+        return;
+    }
+    int digits[MAX_DEGREE] = {1};
+    int a = 1;
+    bool seen[MAX_Q] = {false};
+    for (int j = 0; j < q - 1; ++j) {
+        if (!a || seen[a]) fail("invalid field cycle");
+        seen[a] = true;
+        power[j] = power[j + q - 1] = a;
+        position[a] = j;
+        // Multiply by Z+c, reducing just the single overflow coefficient.
+        if (p == 2) {
+            a <<= 1; // c=0 for all binary extensions in this table
+            if (a >= q) a ^= q + ext[q].tail;
+        } else {
+            int top = digits[degree - 1];
+            a = 0;
+            for (int i = degree - 1; i >= 0; --i) {
+                int shifted = i ? digits[i - 1] : 0;
+                int v = shifted + ext[q].c * digits[i] - top * modulus[i];
+                digits[i] = (v + p*p) % p;
+                a = p * a + digits[i];
             }
         }
     }
-    for (int a = 1; a < q; ++a)
-        if (!inv[a]) fail("invalid field table");
+    if (a != 1) fail("field cycle did not close");
+    for (int i = 1; i < q; ++i) {
+        inv[i] = power[q - 1 - position[i]];
+        neg[i] = mul(p - 1, i);
+        if (p != 2) plus_one[i] = (i % p == p - 1) ? i + 1 - p : i + 1;
+    }
 }
 
 // Point 0 is O. Each finite point also stores its tangent direction.
@@ -103,24 +112,39 @@ static int count, opposite[MAX_POINTS], next[MAX_POINTS], index_of[MAX_POINTS];
 
 static void list_points(int a1, int a2, int a3, int a4, int a6)
 {
+    // For y^2 + L*y = R use square roots if L=0. Otherwise y=L*z
+    // reduces this to z^2+z=R/L^2, in every characteristic.
+    int square[MAX_Q], shifted[MAX_Q];
+    for (int i = 0; i < q; ++i) square[i] = shifted[i] = -1;
+    for (int z = 0; z < q; ++z) {
+        int zz = mul(z, z);
+        square[zz] = shifted[add(zz, z)] = z;
+    }
     count = 1;
     for (int x = 0; x < q; ++x) {
-        int start = count;
         int linear = add(mul(a1, x), a3);
         int rhs = add(mul(add(mul(add(x, a2), x), a4), x), a6);
+        int y = square[rhs];
+        if (linear) {
+            int inverse = inv[linear];
+            int z = shifted[mul(rhs, mul(inverse, inverse))];
+            if (z < 0) continue;
+            y = mul(linear, z);
+        } else if (y < 0) continue;
+
+        int other = sub(neg[linear], y);
+        int lo = y < other ? y : other, hi = y < other ? other : y;
         int derivative = add(mul(add(mul(3 % p, x), add(a2, a2)), x), a4);
-        for (int y = 0; y < q; ++y) {
-            if (mul(y, add(y, linear)) != rhs) continue;
-            // For F(x,y) = 0 use the direction (F_y, -F_x).
-            int dx = add(add(y, y), linear);
-            int dy = sub(derivative, mul(a1, y));
-            if (!dx && !dy) fail("singular curve");
-            if (count - start == 2) fail("more than two roots at one x");
-            points[count++] = (Point){x, y, dx, dy};
+        // The tangent direction (F_y,-F_x) at lo uses F_y = lo-hi.
+        int dx = sub(lo, hi);
+        int dy = sub(derivative, mul(a1, lo));
+        if (!dx && !dy) fail("singular curve");
+        opposite[count] = count + (lo != hi);
+        points[count++] = (Point){x, lo, dx, dy};
+        if (lo != hi) {
+            opposite[count] = count - 1;
+            points[count++] = (Point){x, hi, neg[dx], sub(derivative, mul(a1, hi))};
         }
-        // Reflection exchanges the two roots at this x, or fixes a double root.
-        for (int i = start; i < count; ++i)
-            opposite[i] = start + count - 1 - i;
     }
 }
 

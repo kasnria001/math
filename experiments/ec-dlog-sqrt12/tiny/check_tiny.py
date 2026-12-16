@@ -147,6 +147,9 @@ def check_field(p, q):
 
 def main():
     published_cases()
+    check(run(2, 0, 0, 1, 1, 1, "O", "all"),
+          ["q=2 p=2 modulus=0,1 points=1 ordP=1", "Q=O i=0 P+Q=O"],
+          "no affine points")
     check(run(17, 2, 2, "5,1", "0,6")[1], "Q=0,6 i=7 P+Q=13,7", "short")
     check(run(5, 4, 0, "0,0", "1,0")[1], "Q=1,0 i=none P+Q=4,0", "subgroup")
     fields = {}
