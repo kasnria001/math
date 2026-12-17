@@ -9,7 +9,7 @@
 </p>
 
 ## Results
-
+### We have improved it from \sqrt{12} to \sqrt{11}!
 ### Discrete logarithms
 
 | Preprint | Worst-case time and Lean 4 scope |
